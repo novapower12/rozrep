@@ -142,7 +142,27 @@
       <span id="syncText">Syncing live…</span>
     </footer>
   </main>
-
+<style>
+    @keyframes stickerPop {
+      0% { transform: translateY(24px) scale(0.5) rotate(-10deg); opacity: 0; }
+      30% { opacity: 1; }
+      100% { transform: translateY(-90px) scale(1.15) rotate(14deg); opacity: 0; }
+    }
+    .gym-sticker {
+      position: absolute;
+      font-size: 2rem;
+      animation: stickerPop 1.4s ease-out forwards;
+    }
+  </style>
+  <!-- Full-Screen Check-In / Check-Out Transition -->
+  <div id="gymTransitionOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-zinc-950/90 backdrop-blur-md transition-opacity duration-300 opacity-0 pointer-events-none">
+    <div id="gymStickerLayer" class="absolute inset-0 overflow-hidden pointer-events-none"></div>
+    <div class="relative z-10 text-center space-y-3 px-6">
+      <img id="gymTransitionGif" src="" alt="Gym transition" class="mx-auto h-44 w-44 rounded-2xl object-cover border border-emerald-400/40 shadow-2xl" />
+      <div id="gymTransitionTitle" class="text-2xl font-bold tracking-tight text-white">You’re Ready. Lock In.</div>
+      <div id="gymTransitionSub" class="text-xs uppercase trackiinitSwipeControl()ng-widest text-emerald-400">Checked In · FitDossier</div>
+    </div>
+  </div>
   <script>
     let currentPhone = "";
 
@@ -314,6 +334,7 @@ let currentAttendanceDays = 14;
         return showStatus(msg, false);
       }
       showStatus(data.note || data.message || "Checked in!", data.status !== "expired");
+      playGymTransition("checkin");
      await Promise.all([loadCrowd(), loadMe(), loadAttendance()]);
     }
 
@@ -328,6 +349,52 @@ let currentAttendanceDays = 14;
         const msg = Array.isArray(data.detail) ? data.detail[0]?.msg : (data.detail || "Check-out failed");
         return showStatus(msg, false);
       }
+      const CHECKIN_GIF_URL = "/static/checkin.gif";
+    const CHECKOUT_GIF_URL = "/static/checkout.gif";
+
+    function playGymTransition(type = "checkin") {
+      const overlay = document.getElementById("gymTransitionOverlay");
+      const layer = document.getElementById("gymStickerLayer");
+      const gif = document.getElementById("gymTransitionGif");
+      const title = document.getElementById("gymTransitionTitle");
+      const sub = document.getElementById("gymTransitionSub");
+      if (!overlay || !layer || !gif || !title || !sub) return;
+
+      const isCheckIn = type === "checkin";
+      const stickers = isCheckIn
+        ? ["🏋️", "🔥", "💪", "⚡", "🥇", "🎯"]
+        : ["🧊", "💧", "✨", "👏", "🛌", "📉"];
+
+      gif.src = (isCheckIn ? CHECKIN_GIF_URL : CHECKOUT_GIF_URL) + `?t=${Date.now()}`;
+      title.textContent = isCheckIn ? "You’re Ready. Lock In." : "Session Complete. Recover Well.";
+      sub.textContent = isCheckIn ? "Checked In · Crowd Updated" : "Checked Out · Rest Up";
+      sub.className = isCheckIn
+        ? "text-xs uppercase tracking-widest text-emerald-400"
+        : "text-xs uppercase tracking-widest text-amber-300";
+
+      layer.innerHTML = "";
+      for (let i = 0; i < 14; i++) {
+        const el = document.createElement("span");
+        el.className = "gym-sticker";
+        el.textContent = stickers[i % stickers.length];
+        el.style.left = `${Math.random() * 90 + 5}%`;
+        el.style.top = `${Math.random() * 75 + 15}%`;
+        el.style.animationDelay = `${(i % 5) * 0.09}s`;
+        layer.appendChild(el);
+      }
+
+      overlay.classList.remove("hidden");
+      overlay.classList.add("flex");
+      requestAnimationFrame(() => overlay.classList.remove("opacity-0"));
+
+      setTimeout(() => {
+        overlay.classList.add("opacity-0");
+        setTimeout(() => {
+          overlay.classList.add("hidden");
+          overlay.classList.remove("flex");
+        }, 300);
+      }, 1700);
+    }
       showStatus(data.message || "Checked out!", true);
       await Promise.all([loadCrowd(), loadMe(), loadAttendance()]);
     }
